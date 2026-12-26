@@ -69,15 +69,16 @@ export class ParserService {
   }
   
   async getLatestPhones(): Promise<IPhoneListItem[]> {
-    const html = await getHtml(`${baseUrl}/new.php3`);
+    // new.php3 is gone, so read the "Latest devices" box on the home page.
+    const html = await getHtml(`${baseUrl}/`);
     const $ = cheerio.load(html);
     const phones: IPhoneListItem[] = [];
-    
-    $('.makers ul li').each((_, el) => {
-      const href = $(el).find('a').attr('href');
+
+    $('h4:contains("Latest devices")').parent().find('a.module-phones-link').each((_, el) => {
+      const href = $(el).attr('href');
       if (href) {
         phones.push({
-          name: $(el).find('span').text().trim(),
+          name: $(el).text().trim(),
           slug: href.replace('.php', ''),
           imageUrl: $(el).find('img').attr('src'),
           detail_url: `/${href.replace('.php', '')}`,
