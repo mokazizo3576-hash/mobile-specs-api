@@ -8,6 +8,19 @@ export const baseUrl = 'https://www.gsmarena.com';
 const server = Fastify({ logger: true });
 const parserService = new ParserService();
 
+server.get('/', async () => ({
+  status: true,
+  endpoints: [
+    '/brands',
+    '/brands/:brandSlug',
+    '/latest',
+    '/top-by-interest',
+    '/top-by-fans',
+    '/search?query=:query',
+    '/:slug',
+  ],
+}));
+
 server.get('/brands', async () => {
   const data = await getBrands();
   return { status: true, data };
