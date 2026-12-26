@@ -16,7 +16,7 @@ server.get('/', async () => ({
     '/latest',
     '/top-by-interest',
     '/top-by-fans',
-    '/search?query=:query',
+    '/search?query=iphone',
     '/:slug',
   ],
 }));
