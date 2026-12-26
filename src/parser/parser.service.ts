@@ -123,7 +123,11 @@ export class ParserService {
   // The results page is behind a bot check, so filter the device list that
   // GSMArena's own search box downloads, the same way the box does.
   async search(query: string): Promise<ISearchResult[]> {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    let words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    // Every device in the list is tagged "5G", and many 5G phones don't say it in
+    // their name, so "5g" means: leave out the models named 4G.
+    const wants5g = words.length > 1 && words.includes('5g');
+    if (wants5g) words = words.filter((word) => word !== '5g');
     if (words.length === 0) return [];
 
     const { makers, devices } = await getDeviceList();
@@ -131,6 +135,7 @@ export class ParserService {
     return devices
       .filter(([makerId, , name, keywords, , displayName]) => {
         const text = `${makers[makerId]} ${name} ${keywords} ${displayName || ''}`.toLowerCase();
+        if (wants5g && /\b4g\b/i.test(name)) return false;
         return words.every((word) => text.includes(word));
       })
       .map(([makerId, id, name, , image, displayName]) => {
