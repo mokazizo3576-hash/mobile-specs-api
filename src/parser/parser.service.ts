@@ -36,6 +36,18 @@ async function getDeviceList(): Promise<IDeviceList> {
   return deviceList.data;
 }
 
+function tokenize(text: string): string[] {
+  return text.toLowerCase().split(/[\s()/,]+/).filter(Boolean);
+}
+
+// A number has to match a whole word ("5" is not "15" or "5G"); other words may
+// be the start of one, without cutting a number short ("s2" is not "s24").
+function matchesToken(token: string, word: string): boolean {
+  if (/^\d+$/.test(word)) return token === word || token === `${word}+`;
+  if (!token.startsWith(word)) return false;
+  return !(/\d$/.test(word) && /^\d/.test(token.slice(word.length)));
+}
+
 export class ParserService {
 
   
@@ -132,12 +144,23 @@ export class ParserService {
 
     const { makers, devices } = await getDeviceList();
 
+    const phrase = words.join(' ');
+    const rank = ([makerId, , name]: TDevice): number => {
+      const full = `${makers[makerId]} ${name}`.toLowerCase().replace(/ 5g$/, '');
+      const short = name.toLowerCase().replace(/ 5g$/, '');
+      if (full === phrase || short === phrase) return 0;
+      return full.startsWith(`${phrase} `) || short.startsWith(`${phrase} `) ? 1 : 2;
+    };
+
     return devices
       .filter(([makerId, , name, keywords, , displayName]) => {
-        const text = `${makers[makerId]} ${name} ${keywords} ${displayName || ''}`.toLowerCase();
+        // The leading "5G Notch PHC" style tags are filter flags, not part of the name.
+        const tokens = tokenize(`${makers[makerId]} ${name} ${displayName || ''} ${keywords.replace(/^5G Notch PHC/, '')}`);
         if (wants5g && /\b4g\b/i.test(name)) return false;
-        return words.every((word) => text.includes(word));
+        return words.every((word) => tokens.some((token) => matchesToken(token, word)));
       })
+      // Exact model first, then names that start with the query, then the rest.
+      .sort((a, b) => rank(a) - rank(b))
       .map(([makerId, id, name, , image, displayName]) => {
         const slug = `${`${makers[makerId]} ${name}`.toLowerCase().replace(/\s+|-|\/|\./g, '_')}-${id}`;
         return {
