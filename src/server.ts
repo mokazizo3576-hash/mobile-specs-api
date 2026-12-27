@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { RateLimitError } from './parser/fetcher';
 import { ParserService } from './parser/parser.service';
 import { getPhoneDetails } from './parser/parser.phone-details';
 import { getBrands } from './parser/parser.brands';
@@ -7,6 +8,13 @@ export const baseUrl = 'https://www.gsmarena.com';
 
 const server = Fastify({ logger: true });
 const parserService = new ParserService();
+
+server.setErrorHandler((error, request, reply) => {
+  if (error instanceof RateLimitError) {
+    reply.header('Retry-After', error.retryAfter);
+  }
+  reply.send(error);
+});
 
 server.get('/', async () => ({
   status: true,
@@ -56,8 +64,13 @@ server.get('/search', async (request, reply) => {
   return data;
 });
 
-server.get('/:slug', async (request) => {
+server.get('/:slug', async (request, reply) => {
   const slug = (request.params as any).slug;
+  // Device slugs end in an id. Anything else (/favicon.ico, /robots.txt) is not
+  // worth a request to GSMArena.
+  if (!/-\d+$/.test(slug)) {
+    return reply.status(404).send({ error: 'Not found' });
+  }
   const data = await getPhoneDetails(slug);
   return data;
 });

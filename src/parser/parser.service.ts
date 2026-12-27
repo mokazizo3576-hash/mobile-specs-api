@@ -1,16 +1,10 @@
-import axios from 'axios';
+import { fetchCached } from './fetcher';
 import * as cheerio from 'cheerio';
 import { IPhoneListItem, ISearchResult } from '../types';
 import { baseUrl } from '../server';
 
-export async function getHtml(url: string): Promise<string> {
-    const { data } = await axios.get(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      },
-    });
-    return data;
+export function getHtml(url: string): Promise<string> {
+    return fetchCached<string>(url);
   }
 
 type TDevice = [makerId: number, id: number, name: string, keywords: string, image: string, displayName?: string];
@@ -31,7 +25,7 @@ async function getDeviceList(): Promise<IDeviceList> {
   const path = home.match(/AUTOCOMPLETE_LIST_URL\s*=\s*"([^"]+)"/)?.[1];
   if (!path) throw new Error('GSMArena device list not found');
 
-  const { data: [makers, devices] } = await axios.get(`${baseUrl}${path}`);
+  const [makers, devices] = await fetchCached<[IDeviceList['makers'], TDevice[]]>(`${baseUrl}${path}`);
   deviceList = { data: { makers, devices }, expiresAt: Date.now() + DEVICE_LIST_TTL_MS };
   return deviceList.data;
 }
