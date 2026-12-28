@@ -75,13 +75,20 @@ server.get('/:slug', async (request, reply) => {
   return data;
 });
 
-const start = async () => {
-  try {
-    await server.listen({ port: Number(process.env.PORT) || 4000, host: '0.0.0.0' });
-  } catch (err) {
-    server.log.error(err);
-    process.exit(1);
-  }
-};
+export default server;
 
-start();
+if (!process.env.VERCEL) {
+  const start = async () => {
+    try {
+      await server.listen({
+        port: Number(process.env.PORT) || 4000,
+        host: '0.0.0.0'
+      });
+    } catch (err) {
+      server.log.error(err);
+      process.exit(1);
+    }
+  };
+
+  start();
+}
